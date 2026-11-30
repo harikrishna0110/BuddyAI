@@ -219,8 +219,8 @@ function dayRows(date) {
   const menu = menuFor(date);
   const meals = mealsOf().map((s) => {
     const items = menu[s] || [];
-    const v = !items.length ? '—' : isSkip(items) ? '<span class="muted">Skip</span>' : esc(items.join(', '));
-    return `<div class="row"><span class="k">${esc(s)}</span><span class="v">${v}</span></div>`;
+    const v = !items.length ? '—' : isSkip(items) ? '<span class="muted">Skip</span>' : esc(cap(items.join(', ')));
+    return `<div class="row"><span class="k">${esc(cap(s))}</span><span class="v">${v}</span></div>`;
   }).join('');
   const groups = groupByWhen(routineFor(date));
   const routine = groups.map((g) => `<div class="row"><span class="k">${g.name}</span><span class="v">${g.items.map((it) =>
@@ -251,8 +251,8 @@ function renderToday() {
     const idea = !items.length ? ideaFor(iso, s) : null;
     let body;
     if (isSkip(items)) body = '<div class="val none">Skipping</div>';
-    else if (items.length) body = `<div class="val">${esc(items.join(', '))}</div>`;
-    else body = `<div class="val none">Not planned</div>${idea ? `<div class="idea">Idea: <b>${esc(idea)}</b></div>` : ''}`;
+    else if (items.length) body = `<div class="val">${esc(cap(items.join(', ')))}</div>`;
+    else body = `<div class="val none">Not planned</div>${idea ? `<div class="idea">Idea: <b>${esc(cap(idea))}</b></div>` : ''}`;
     return `<div class="card">
       <div class="ico" aria-hidden="true">${iconFor(s)}</div>
       <div><div class="lbl">${esc(s)}</div>${body}</div>
@@ -281,9 +281,9 @@ function renderToday() {
   const de = dayEntry(iso);
   let todaySpend = '';
   if (de) {
-    const mealRows = MEALS.filter((m) => de[m] != null).map((m) => `<div class="row"><span class="k">${m}</span><span class="v num">${money(de[m])}</span></div>`).join('');
+    const mealRows = MEALS.filter((m) => de[m] != null).map((m) => `<div class="row"><span class="k">${cap(m)}</span><span class="v num">${money(de[m])}</span></div>`).join('');
     const extraRows = (monthEntry(iso.slice(0, 7))?.extras || []).filter((x) => x.date === iso)
-      .map((x) => `<div class="row"><span class="k">${esc(x.reason || x.category)}</span><span class="v num">${money(x.amount)}</span></div>`).join('');
+      .map((x) => `<div class="row"><span class="k">${esc(cap(x.reason || x.category))}</span><span class="v num">${money(x.amount)}</span></div>`).join('');
     if (mealRows || extraRows || de.note) {
       todaySpend = `<section class="panel"><h2>Spent today</h2><div class="rows">${mealRows}${extraRows}${de.note ? `<div class="muted">${esc(de.note)}</div>` : ''}</div></section>`;
     }
@@ -333,7 +333,7 @@ function renderWeek() {
     <h1>Next 7 days</h1>
     <p class="sub">Meals and routine from the Menu sheet</p>
     ${days}
-    ${opts.length ? `<section class="panel"><h2>Meal ideas</h2><div class="chips">${opts.map((o) => `<span class="chip">${esc(o)}</span>`).join('')}</div></section>` : ''}`;
+    ${opts.length ? `<section class="panel"><h2>Meal ideas</h2><div class="chips">${opts.map((o) => `<span class="chip">${esc(cap(o))}</span>`).join('')}</div></section>` : ''}`;
 }
 
 /* ---------------- Money ---------------- */
@@ -375,7 +375,7 @@ function renderMoney() {
   const table = extras.length
     ? `<table><thead><tr><th>Date</th><th>What</th><th class="amt">Amount</th></tr></thead><tbody>
         ${extras.map((x) => `<tr><td class="d">${parseISO(x.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
-          <td><span class="what">${esc(x.reason || '—')}</span>${(x.reason || '').trim().toLowerCase() === x.category.toLowerCase() ? '' : `<span class="cat">${esc(x.category)}</span>`}</td>
+          <td><span class="what">${esc(cap(x.reason || '—'))}</span>${(x.reason || '').trim().toLowerCase() === x.category.toLowerCase() ? '' : `<span class="cat">${esc(x.category)}</span>`}</td>
           <td class="amt">${money(x.amount)}</td></tr>`).join('')}
       </tbody></table>`
     : '<p class="empty">Nothing here yet.</p>';
