@@ -164,7 +164,11 @@ function render() {
   $('#app').hidden = false;
   hideTip();
   $('#updated').textContent = DATA.sheet_saved_at ? 'Sheet saved ' + ago(DATA.sheet_saved_at) : '';
-  if (!state.month || !DATA.months.some((m) => m.month === state.month)) state.month = DATA.months[0]?.month;
+  if (!state.month || !DATA.months.some((m) => m.month === state.month)) {
+    // Default to the current month; skip sheets set up in advance for future months
+    const cur = localISO(new Date()).slice(0, 7);
+    state.month = (DATA.months.find((m) => m.month <= cur) || DATA.months[0])?.month;
+  }
   for (const t of ['today', 'week', 'money']) {
     $('#view-' + t).hidden = t !== state.tab;
     document.querySelector(`.tabs [data-tab="${t}"]`).setAttribute('aria-current', t === state.tab ? 'page' : 'false');
@@ -172,11 +176,56 @@ function render() {
   ({ today: renderToday, week: renderWeek, money: renderMoney })[state.tab]();
 }
 
-function sectionsOf() { return DATA.menu?.sections || MEALS; }
+function mealsOf() { return DATA.menu?.meals || MEALS; }
 function menuFor(date) { return DATA.menu?.week?.[dayKey(date)] || {}; }
-function iconFor(section) {
-  if (MEAL_ICON[section]) return MEAL_ICON[section];
-  return /gym|run|walk|work|yoga|exercise/i.test(section) ? '🏃' : '📝';
+function routineFor(date) { return DATA.menu?.routine?.[dayKey(date)] || []; }
+function iconFor(section) { return MEAL_ICON[section] || '🍽️'; }
+
+const SKIP_WORDS = ['nothing', 'skip', 'none', 'fast', 'no'];
+const isSkip = (items) => items.length === 1 && SKIP_WORDS.includes(items[0].trim().toLowerCase());
+
+// Parts of the day, in order. null = no time given.
+const WHEN = [
+  ['early morning', 'Early morning', '🌅'], ['morning', 'Morning', '☀️'], ['afternoon', 'Afternoon', '🌤️'],
+  ['evening', 'Evening', '🌆'], ['night', 'Night', '🌙'], ['late night', 'Late night', '🌌'], [null, 'Any time', '🗓️'],
+];
+function currentPeriod(d = new Date()) {
+  const h = d.getHours();
+  return h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+}
+function activityIcon(it) {
+  if (it.rest) return '😴';
+  const s = `${it.label} ${it.what}`.toLowerCase();
+  if (/study|read|learn|class|revis/.test(s)) return '📚';
+  const w = it.what.toLowerCase();
+  if (/gym|weight|lift/.test(w)) return '🏋️';
+  if (/run|walk|jog|cycle|swim|yoga|workout|exercise/.test(s)) return '🏃';
+  return '📝';
+}
+const activityName = (it) => (it.rest ? 'Rest day' : cap(it.what));
+function studyHours(items) {
+  return sum(items.filter((it) => /study|read|learn/i.test(it.label) && !it.rest)
+    .map((it) => parseFloat((it.detail || '').match(/[\d.]+/)?.[0] || 0)));
+}
+const fmtHours = (h) => `${Number.isInteger(h) ? h : h.toFixed(1)} hr`;
+
+function groupByWhen(items) {
+  return WHEN.map(([key, name, icon]) => ({ key, name, icon, items: items.filter((it) => (it.when || null) === key) }))
+    .filter((g) => g.items.length);
+}
+
+/* Compact rows for one day: meals, then routine grouped by part of day */
+function dayRows(date) {
+  const menu = menuFor(date);
+  const meals = mealsOf().map((s) => {
+    const items = menu[s] || [];
+    const v = !items.length ? '—' : isSkip(items) ? '<span class="muted">Skip</span>' : esc(items.join(', '));
+    return `<div class="row"><span class="k">${esc(s)}</span><span class="v">${v}</span></div>`;
+  }).join('');
+  const groups = groupByWhen(routineFor(date));
+  const routine = groups.map((g) => `<div class="row"><span class="k">${g.name}</span><span class="v">${g.items.map((it) =>
+    `${activityIcon(it)} ${esc(activityName(it))}${it.detail ? ` <span class="muted">${esc(it.detail)}</span>` : ''}`).join('<br>')}</span></div>`).join('');
+  return `<div class="rows">${meals}</div>${routine ? `<div class="rows routine-rows">${routine}</div>` : ''}`;
 }
 function ideaFor(iso, section) {
   // A different idea for each meal, changing every day
@@ -196,23 +245,37 @@ function renderToday() {
   const iso = localISO(now);
   const menu = menuFor(now);
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
-  const tMenu = menuFor(tomorrow);
 
-  const cards = sectionsOf().map((s) => {
+  const cards = mealsOf().map((s) => {
     const items = menu[s] || [];
     const idea = !items.length ? ideaFor(iso, s) : null;
+    let body;
+    if (isSkip(items)) body = '<div class="val none">Skipping</div>';
+    else if (items.length) body = `<div class="val">${esc(items.join(', '))}</div>`;
+    else body = `<div class="val none">Not planned</div>${idea ? `<div class="idea">Idea: <b>${esc(idea)}</b></div>` : ''}`;
     return `<div class="card">
       <div class="ico" aria-hidden="true">${iconFor(s)}</div>
-      <div>
-        <div class="lbl">${esc(s)}</div>
-        ${items.length
-          ? `<div class="val">${esc(items.join(', '))}</div>`
-          : `<div class="val none">Not planned</div>${idea ? `<div class="idea">Idea: <b>${esc(idea)}</b></div>` : ''}`}
-      </div>
+      <div><div class="lbl">${esc(s)}</div>${body}</div>
     </div>`;
   }).join('');
 
-  const tRows = sectionsOf().map((s) => `<div class="row"><span class="k">${esc(s)}</span><span class="v">${esc((tMenu[s] || []).join(', ') || '—')}</span></div>`).join('');
+  // Routine timeline (gym, study, ...) grouped by part of the day
+  const routine = routineFor(now);
+  const period = currentPeriod(now);
+  const hrs = studyHours(routine);
+  const routinePanel = routine.length ? `<section class="panel">
+      <div class="panel-head"><h2>Today's routine</h2>${hrs ? `<span class="hint">📚 ${fmtHours(hrs)} study</span>` : ''}</div>
+      <div class="tl">${groupByWhen(routine).map((g) => `
+        <div class="tl-group ${g.key === period ? 'now' : ''}">
+          <div class="tl-when"><span aria-hidden="true">${g.icon}</span> ${g.name}${g.key === period ? ' <span class="badge">Now</span>' : ''}</div>
+          ${g.items.map((it) => `<div class="tl-item ${it.rest ? 'rest' : ''}">
+              <span class="tl-ico" aria-hidden="true">${activityIcon(it)}</span>
+              <span class="tl-what">${esc(activityName(it))}</span>
+              ${it.detail ? `<span class="tl-detail">${esc(it.detail)}</span>` : ''}
+            </div>`).join('')}
+        </div>`).join('')}
+      </div>
+    </section>` : '';
 
   // Spent today
   const de = dayEntry(iso);
@@ -239,9 +302,10 @@ function renderToday() {
     <h1>${now.toLocaleDateString('en-IN', { weekday: 'long' })}</h1>
     <p class="sub">${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     <div class="cards">${cards}</div>
+    ${routinePanel}
     ${todaySpend}
     ${monthTile}
-    <section class="panel"><h2>Tomorrow · ${tomorrow.toLocaleDateString('en-IN', { weekday: 'long' })}</h2><div class="rows">${tRows}</div></section>`;
+    <section class="panel"><h2>Tomorrow · ${tomorrow.toLocaleDateString('en-IN', { weekday: 'long' })}</h2>${dayRows(tomorrow)}</section>`;
 
   const go = $('#go-money');
   if (go) {
@@ -253,19 +317,21 @@ function renderToday() {
 
 /* ---------------- Week ---------------- */
 function renderWeek() {
-  const today = dayKey(new Date());
-  const days = DAYS.map((d) => {
-    const menu = DATA.menu?.week?.[d] || {};
-    const rows = sectionsOf().map((s) => `<div class="row"><span class="k">${esc(s)}</span><span class="v">${esc((menu[s] || []).join(', ') || '—')}</span></div>`).join('');
-    return `<section class="panel day ${d === today ? 'today' : ''}">
-      <div class="day-head"><span class="day-name">${cap(d)}</span>${d === today ? '<span class="badge">Today</span>' : ''}</div>
-      <div class="rows">${rows}</div>
+  // Show the week starting today, so the next 7 days read top to bottom
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() + i); return d; }).map((date, i) => {
+    const hrs = studyHours(routineFor(date));
+    return `<section class="panel day ${i === 0 ? 'today' : ''}">
+      <div class="day-head"><span class="day-name">${date.toLocaleDateString('en-IN', { weekday: 'long' })}
+        <span class="muted day-date">${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></span>
+        ${i === 0 ? '<span class="badge">Today</span>' : hrs ? `<span class="hint">📚 ${fmtHours(hrs)}</span>` : ''}</div>
+      ${dayRows(date)}
     </section>`;
   }).join('');
   const opts = DATA.menu?.options || [];
   $('#view-week').innerHTML = `
-    <h1>This week</h1>
-    <p class="sub">From the Menu sheet</p>
+    <h1>Next 7 days</h1>
+    <p class="sub">Meals and routine from the Menu sheet</p>
     ${days}
     ${opts.length ? `<section class="panel"><h2>Meal ideas</h2><div class="chips">${opts.map((o) => `<span class="chip">${esc(o)}</span>`).join('')}</div></section>` : ''}`;
 }
@@ -528,6 +594,12 @@ window.addEventListener('resize', () => {
 
 /* ============================================================ go */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // When a new version of the app is installed, reload once so it shows straight away
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
 }
 boot();
