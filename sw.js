@@ -1,9 +1,13 @@
 // Buddy service worker: app works offline with the last downloaded data.
-const CACHE = 'buddy-v3';
+const CACHE = 'buddy-v4';
 const SHELL = ['./', 'index.html', 'app.js', 'workout.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache (GitHub Pages lets it keep files for
+  // 10 minutes), so a new version never installs with old copies of the app files.
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -38,7 +42,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(CACHE).then((c) =>
       c.match(e.request, { ignoreSearch: true }).then((hit) => {
-        const net = fetch(e.request)
+        // Always check with the server (no-cache), so the next open gets the newest files
+        const net = fetch(new Request(url.href, { cache: 'no-cache', credentials: 'same-origin' }))
           .then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; })
           .catch(() => hit);
         return hit || net;

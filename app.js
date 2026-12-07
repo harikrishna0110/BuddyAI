@@ -169,11 +169,13 @@ function render() {
     const cur = localISO(new Date()).slice(0, 7);
     state.month = (DATA.months.find((m) => m.month <= cur) || DATA.months[0])?.month;
   }
-  for (const t of ['today', 'week', 'money', 'gym']) {
+  const views = { today: renderToday, week: renderWeek, money: renderMoney, gym: renderGym };
+  if (!views[state.tab]) state.tab = 'today';
+  for (const t of Object.keys(views)) {
     $('#view-' + t).hidden = t !== state.tab;
     document.querySelector(`.tabs [data-tab="${t}"]`).setAttribute('aria-current', t === state.tab ? 'page' : 'false');
   }
-  ({ today: renderToday, week: renderWeek, money: renderMoney, gym: renderGym })[state.tab]();
+  views[state.tab]();
   prefetchGymImages();
 }
 
