@@ -276,7 +276,7 @@
   .foot { text-align: center; margin: 18px 0 4px; }
 
   /* gym */
-  .day-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .day-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
   .day-pick button {
     border: 1px solid var(--border); background: var(--surface); border-radius: 12px;
     padding: 8px 4px; cursor: pointer; display: grid; justify-items: center; line-height: 1.25;
@@ -320,6 +320,21 @@
   .wo-list li { margin: 2px 0; }
   .wo-list .muted { font-variant-numeric: tabular-nums; }
   .src a { color: var(--accent); }
+  .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+  .primary.small { padding: 9px 14px; font-size: 14px; }
+  .ghost {
+    border: 1px solid var(--border); background: var(--surface); border-radius: 12px; cursor: pointer;
+    color: var(--accent); font-weight: 600;
+  }
+  .ghost.small { padding: 8px 12px; font-size: 14px; }
+  .ex-rows { display: grid; }
+  .ex-row {
+    display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; text-align: left;
+    border: 0; border-top: 1px solid var(--border); background: none; padding: 8px 0; cursor: pointer;
+  }
+  .ex-row:first-child { border-top: 0; padding-top: 0; }
+  .ex-row img { width: 64px; height: 48px; object-fit: contain; background: #fff; border-radius: 6px; }
+  .ex-row-name { display: block; font-weight: 600; }
 </style>
 </head>
 <body>

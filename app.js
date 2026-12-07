@@ -492,9 +492,24 @@ function drawMoneyCharts(m) {
 /* ---------------- Gym ---------------- */
 const WO = window.WORKOUT || null;
 const exImg = (id, n) => `ex/${encodeURIComponent(id)}-${n}.jpg`;
+// "Do this workout today": a one-day swap that ends at midnight
+function todaySwap() {
+  try {
+    const sw = JSON.parse(store.get('buddy.gym.swap') || 'null');
+    return sw && sw.date === localISO(new Date()) ? sw.day : null;
+  } catch { return null; }
+}
+function setTodaySwap(key) {
+  if (key) store.set('buddy.gym.swap', JSON.stringify({ date: localISO(new Date()), day: key }));
+  else store.del('buddy.gym.swap');
+}
 function workoutFor(date) {
-  const k = WO?.schedule?.[dayKey(date)];
+  const swap = localISO(date) === localISO(new Date()) ? todaySwap() : null;
+  const k = swap || WO?.schedule?.[dayKey(date)];
   return k ? WO.days.find((d) => d.key === k) : null;
+}
+function openGym(key) {
+  state.tab = 'gym'; state.gymDay = key; store.set('buddy.tab', 'gym'); render(); window.scrollTo(0, 0);
 }
 function nextWorkout(from = new Date()) {
   for (let i = 0; i < 7; i++) {
@@ -522,10 +537,14 @@ function todayWorkoutPanel(now) {
   const wo = workoutFor(now);
   if (!wo) {
     const nx = nextWorkout(now);
-    return nx ? `<section class="panel month-tile" id="go-gym-next" role="button" tabindex="0">
-        <div class="label">No gym today · next workout</div>
+    return nx ? `<section class="panel">
+        <div class="hint">No gym today · next workout</div>
         <div class="tl-what">🏋️ ${nx.date.toLocaleDateString('en-IN', { weekday: 'long' })} · Day ${esc(nx.day.key)}</div>
         <div class="hint">${esc(nx.day.title)}</div>
+        <div class="btn-row">
+          <button class="primary small" data-gym-today="${esc(nx.day.key)}">Do Day ${esc(nx.day.key)} today</button>
+          <button class="ghost small" data-gym-open="${esc(nx.day.key)}">See exercises ›</button>
+        </div>
       </section>` : '';
   }
   const log = gymLog(wo.key);
@@ -540,7 +559,11 @@ function todayWorkoutPanel(now) {
     </section>`;
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest?.('#go-gym-next')) { state.tab = 'gym'; state.gymDay = null; store.set('buddy.tab', 'gym'); render(); window.scrollTo(0, 0); }
+  const t = e.target.closest?.('[data-gym-today], [data-gym-open], [data-gym-undo]');
+  if (!t) return;
+  if (t.dataset.gymToday) { setTodaySwap(t.dataset.gymToday); openGym(t.dataset.gymToday); }
+  else if (t.dataset.gymOpen) openGym(t.dataset.gymOpen);
+  else { setTodaySwap(null); openGym(null); }
 });
 
 function renderGym() {
@@ -549,14 +572,19 @@ function renderGym() {
   const now = new Date();
   const todayWo = workoutFor(now);
   const nx = nextWorkout(now);
+  if (state.gymDay === 'ALL') return renderGymAll(el, todayWo);
   const day = WO.days.find((d) => d.key === state.gymDay) || todayWo || nx?.day || WO.days[0];
   state.gymDay = day.key;
   const isToday = todayWo?.key === day.key;
   const log = gymLog(day.key);
 
-  const pick = WO.days.map((d) => `<button data-day="${esc(d.key)}" aria-pressed="${d.key === day.key}">
-      <span class="dk">Day ${esc(d.key)}</span><span class="dd">${esc(weekdayOf(d.key).slice(0, 3)) || '—'}${todayWo?.key === d.key ? ' · today' : ''}</span>
-    </button>`).join('');
+  const pick = dayPicker(day.key, todayWo);
+  const swapped = isToday && todaySwap() === day.key && WO.schedule?.[dayKey(now)] !== day.key;
+  const planned = WO.schedule?.[dayKey(now)];
+  const todayBtn = isToday
+    ? (swapped ? `<div class="btn-row"><span class="hint">Moved to today.</span><button class="ghost small" data-gym-undo="1">Undo</button></div>` : '')
+    : `<div class="btn-row"><button class="primary small" data-gym-today="${esc(day.key)}">Do Day ${esc(day.key)} today${planned ? ' instead' : ''}</button>
+        <span class="hint">to tick off sets</span></div>`;
 
   const muscles = [...new Set(day.exercises.flatMap((e) => e.primary || []))];
   const all = totalSets(day);
@@ -569,7 +597,7 @@ function renderGym() {
     const sets = Array.from({ length: n }, (_, j) => `<button class="set" data-ex="${i}" data-set="${j}" aria-pressed="${!!ticks[j]}" aria-label="Set ${j + 1}">${j + 1}</button>`).join('');
     const alt = e.alternative?.name ? `<div class="ex-sec">Easier option</div>
         <div class="alt">${e.alternative.db_id ? `<img src="${exImg(e.alternative.db_id, 0)}" alt="" loading="lazy">` : ''}<span>${esc(e.alternative.name)}</span></div>` : '';
-    return `<section class="panel ex ${finished ? 'done' : ''}">
+    return `<section class="panel ex ${finished ? 'done' : ''}" id="ex-${esc(day.key)}-${i}">
       ${e.db_id ? `<div class="ex-pics">
         <figure><img src="${exImg(e.db_id, 0)}" alt="${esc(e.name)}: start position" loading="lazy"><figcaption>Start</figcaption></figure>
         <figure><img src="${exImg(e.db_id, 1)}" alt="${esc(e.name)}: end position" loading="lazy"><figcaption>Finish</figcaption></figure>
@@ -617,8 +645,9 @@ function renderGym() {
       </div>
       ${isToday ? `<div class="meter" role="img" aria-label="${done} of ${all} sets done"><div style="width:${all ? (done / all) * 100 : 0}%"></div></div>` : ''}
       <p class="hint" style="margin:10px 0 0">RIR = reps in reserve. RIR 2 means stop when you could still do 2 more clean reps.</p>
-      <div class="ex-sec">Main muscles today</div>
+      <div class="ex-sec">Main muscles</div>
       <div class="chips">${muscles.map((m) => `<span class="chip pri">${esc(cap(m))}</span>`).join('')}</div>
+      ${todayBtn}
     </section>
     ${(P.warmup || []).length ? `<section class="panel"><details class="more" style="border:0;margin:0;padding:0" open>
       <summary>Warm-up first (5–8 min)</summary><ol>${P.warmup.map((w) => `<li>${esc(w)}</li>`).join('')}</ol></details></section>` : ''}
@@ -629,7 +658,7 @@ function renderGym() {
     ${(P.sources || []).length ? `<section class="panel src"><h2>Based on</h2><ul class="wo-list">${P.sources.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul>
       <p class="hint" style="margin:8px 0 0">Exercise photos: free-exercise-db (public domain).</p></section>` : ''}`;
 
-  el.querySelectorAll('.day-pick button').forEach((b) => b.addEventListener('click', () => { state.gymDay = b.dataset.day; render(); }));
+  bindDayPicker(el);
   el.querySelectorAll('.set').forEach((b) => b.addEventListener('click', () => {
     const lg = gymLog(day.key);
     const i = +b.dataset.ex, j = +b.dataset.set;
@@ -637,6 +666,46 @@ function renderGym() {
     saveGymLog(lg);
     const y = window.scrollY;
     render(); window.scrollTo(0, y);
+  }));
+}
+
+function dayPicker(current, todayWo) {
+  return `<div class="day-pick" role="group" aria-label="Workout day">${WO.days.map((d) => `<button data-day="${esc(d.key)}" aria-pressed="${d.key === current}">
+      <span class="dk">Day ${esc(d.key)}</span><span class="dd">${todayWo?.key === d.key ? 'Today' : esc(weekdayOf(d.key).slice(0, 3)) || '—'}</span>
+    </button>`).join('')}
+    <button data-day="ALL" aria-pressed="${current === 'ALL'}"><span class="dk">All</span><span class="dd">${WO.days.length} days</span></button></div>`;
+}
+function bindDayPicker(el) {
+  el.querySelectorAll('.day-pick button').forEach((b) => b.addEventListener('click', () => { state.gymDay = b.dataset.day; render(); }));
+}
+
+// Every exercise of every day on one screen. Tap one to open its full card.
+function renderGymAll(el, todayWo) {
+  const sched = Object.entries(WO.schedule || {});
+  el.innerHTML = `
+    <h1>All exercises</h1>
+    <p class="sub">${sched.map(([wd, k]) => `${cap(wd)}: Day ${esc(k)}`).join(' · ')}</p>
+    ${dayPicker('ALL', todayWo)}
+    ${WO.days.map((d) => `<section class="panel">
+      <div class="panel-head"><h2>Day ${esc(d.key)} · ${esc(d.title)}</h2>
+        <span class="badge">${todayWo?.key === d.key ? 'Today' : esc(weekdayOf(d.key))}</span></div>
+      <div class="ex-rows">${d.exercises.map((e, i) => `<button class="ex-row" data-go="${esc(d.key)}-${i}">
+          ${e.db_id ? `<img src="${exImg(e.db_id, 0)}" alt="" loading="lazy">` : '<span></span>'}
+          <span><span class="ex-row-name">${esc(e.name)}</span>
+            <span class="hint">${esc(e.sets)} × ${esc(e.reps)} · ${esc((e.primary || []).map(cap).join(', '))}</span></span>
+          <span class="muted" aria-hidden="true">›</span>
+        </button>`).join('')}</div>
+      <div class="hint" style="margin-top:8px">${d.exercises.length} exercises · ${totalSets(d)} sets · ~${esc(d.duration_min || 65)} min</div>
+    </section>`).join('')}`;
+  bindDayPicker(el);
+  el.querySelectorAll('.ex-row').forEach((b) => b.addEventListener('click', () => {
+    const [k] = b.dataset.go.split('-');
+    state.gymDay = k; render();
+    const card = document.getElementById('ex-' + b.dataset.go);
+    if (card) {
+      card.scrollIntoView({ block: 'start' }); window.scrollBy(0, -64);
+      card.querySelector('details')?.setAttribute('open', '');
+    }
   }));
 }
 
