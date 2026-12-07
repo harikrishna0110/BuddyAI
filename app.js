@@ -631,9 +631,9 @@ function renderGym() {
         <span class="bar-track"><span class="bar" style="width:calc((100% - 60px) * ${(v / maxVol).toFixed(4)})"></span><span class="bar-val">${esc(v)}</span></span></div>`).join('')}</div></section>` : '';
 
   el.innerHTML = `
-    <h1>${esc(P.name || 'Gym')}</h1>
-    <p class="sub">${esc(P.goal || '')}</p>
-    <div class="day-pick" role="group" aria-label="Workout day">${pick}</div>
+    <h1>Gym</h1>
+    <p class="sub">${esc((P.name || '').split(':')[0] || 'Workout plan')} · ${esc(Object.keys(WO.schedule || {}).map((d) => cap(d).slice(0, 3)).join(' · '))}</p>
+    ${pick}
     <section class="panel">
       <div class="panel-head"><h2>Day ${esc(day.key)} · ${esc(day.title)}</h2>
         <span class="badge">${isToday ? 'Today' : nx?.day.key === day.key && nx.inDays ? (nx.inDays === 1 ? 'Tomorrow' : 'Next') : esc(weekdayOf(day.key))}</span></div>
@@ -652,6 +652,7 @@ function renderGym() {
     ${(P.warmup || []).length ? `<section class="panel"><details class="more" style="border:0;margin:0;padding:0" open>
       <summary>Warm-up first (5–8 min)</summary><ol>${P.warmup.map((w) => `<li>${esc(w)}</li>`).join('')}</ol></details></section>` : ''}
     ${cards}
+    ${P.goal ? `<section class="panel"><h2>The goal</h2><p style="margin:0">${esc(P.goal)}</p></section>` : ''}
     ${P.progression ? `<section class="panel"><h2>How to progress</h2><p style="margin:0">${esc(P.progression)}</p></section>` : ''}
     ${P.nutrition_note ? `<section class="panel"><h2>Food and fat loss</h2><p style="margin:0">${esc(P.nutrition_note)}</p></section>` : ''}
     ${volBars}
@@ -670,10 +671,14 @@ function renderGym() {
 }
 
 function dayPicker(current, todayWo) {
-  return `<div class="day-pick" role="group" aria-label="Workout day">${WO.days.map((d) => `<button data-day="${esc(d.key)}" aria-pressed="${d.key === current}">
-      <span class="dk">Day ${esc(d.key)}</span><span class="dd">${todayWo?.key === d.key ? 'Today' : esc(weekdayOf(d.key).slice(0, 3)) || '—'}</span>
-    </button>`).join('')}
-    <button data-day="ALL" aria-pressed="${current === 'ALL'}"><span class="dk">All</span><span class="dd">${WO.days.length} days</span></button></div>`;
+  return `<div class="day-pick" role="group" aria-label="Workout day">${WO.days.map((d) => {
+    const today = todayWo?.key === d.key;
+    return `<button data-day="${esc(d.key)}" aria-pressed="${d.key === current}" class="${today ? 'is-today' : ''}"
+        aria-label="Day ${esc(d.key)}, ${today ? 'today' : esc(weekdayOf(d.key))}">
+      <span class="dk">Day ${esc(d.key)}</span><span class="dd">${today ? 'Today' : esc(weekdayOf(d.key).slice(0, 3)) || '—'}</span>
+    </button>`;
+  }).join('')}
+    <button data-day="ALL" aria-pressed="${current === 'ALL'}" aria-label="All exercises"><span class="dk">All</span><span class="dd">Exercises</span></button></div>`;
 }
 function bindDayPicker(el) {
   el.querySelectorAll('.day-pick button').forEach((b) => b.addEventListener('click', () => { state.gymDay = b.dataset.day; render(); }));

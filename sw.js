@@ -1,5 +1,5 @@
 // Buddy service worker: app works offline with the last downloaded data.
-const CACHE = 'buddy-v5';
+const CACHE = 'buddy-v6';
 const SHELL = ['./', 'index.html', 'app.js', 'workout.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
