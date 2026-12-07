@@ -75,7 +75,7 @@ async function fetchPayload() {
 let DATA = null;
 let KEY = null;
 let PAYLOAD = null;
-const state = { tab: store.get('buddy.tab') || 'today', month: null };
+const state = { tab: store.get('buddy.tab') || 'today', month: null, gymDay: null };
 
 /* ============================================================ boot / lock */
 async function boot() {
@@ -169,11 +169,12 @@ function render() {
     const cur = localISO(new Date()).slice(0, 7);
     state.month = (DATA.months.find((m) => m.month <= cur) || DATA.months[0])?.month;
   }
-  for (const t of ['today', 'week', 'money']) {
+  for (const t of ['today', 'week', 'money', 'gym']) {
     $('#view-' + t).hidden = t !== state.tab;
     document.querySelector(`.tabs [data-tab="${t}"]`).setAttribute('aria-current', t === state.tab ? 'page' : 'false');
   }
-  ({ today: renderToday, week: renderWeek, money: renderMoney })[state.tab]();
+  ({ today: renderToday, week: renderWeek, money: renderMoney, gym: renderGym })[state.tab]();
+  prefetchGymImages();
 }
 
 function mealsOf() { return DATA.menu?.meals || MEALS; }
@@ -225,7 +226,9 @@ function dayRows(date) {
   const groups = groupByWhen(routineFor(date));
   const routine = groups.map((g) => `<div class="row"><span class="k">${g.name}</span><span class="v">${g.items.map((it) =>
     `${activityIcon(it)} ${esc(activityName(it))}${it.detail ? ` <span class="muted">${esc(it.detail)}</span>` : ''}`).join('<br>')}</span></div>`).join('');
-  return `<div class="rows">${meals}</div>${routine ? `<div class="rows routine-rows">${routine}</div>` : ''}`;
+  const wo = workoutFor(date);
+  const gym = wo ? `<div class="row"><span class="k">Workout</span><span class="v">🏋️ Day ${esc(wo.key)} · ${esc(wo.title)}</span></div>` : '';
+  return `<div class="rows">${meals}</div>${routine || gym ? `<div class="rows routine-rows">${gym}${routine}</div>` : ''}`;
 }
 function ideaFor(iso, section) {
   // A different idea for each meal, changing every day
@@ -303,9 +306,17 @@ function renderToday() {
     <p class="sub">${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     <div class="cards">${cards}</div>
     ${routinePanel}
+    ${todayWorkoutPanel(now)}
     ${todaySpend}
     ${monthTile}
     <section class="panel"><h2>Tomorrow · ${tomorrow.toLocaleDateString('en-IN', { weekday: 'long' })}</h2>${dayRows(tomorrow)}</section>`;
+
+  const goGym = $('#go-gym');
+  if (goGym) {
+    const open = () => { state.tab = 'gym'; state.gymDay = workoutFor(now).key; store.set('buddy.tab', 'gym'); render(); window.scrollTo(0, 0); };
+    goGym.addEventListener('click', open);
+    goGym.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  }
 
   const go = $('#go-money');
   if (go) {
@@ -474,6 +485,170 @@ function drawMoneyCharts(m) {
     height: 170,
     onSelect: (p) => { if (p.value != null) { state.month = p.key; render(); } },
   });
+}
+
+/* ---------------- Gym ---------------- */
+const WO = window.WORKOUT || null;
+const exImg = (id, n) => `ex/${encodeURIComponent(id)}-${n}.jpg`;
+function workoutFor(date) {
+  const k = WO?.schedule?.[dayKey(date)];
+  return k ? WO.days.find((d) => d.key === k) : null;
+}
+function nextWorkout(from = new Date()) {
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(from); d.setDate(from.getDate() + i);
+    const w = workoutFor(d);
+    if (w) return { date: d, day: w, inDays: i };
+  }
+  return null;
+}
+const weekdayOf = (key) => cap(Object.keys(WO?.schedule || {}).find((d) => WO.schedule[d] === key) || '');
+const totalSets = (day) => sum(day.exercises.map((e) => +e.sets || 0));
+const restLabel = (s) => (s >= 60 ? `${+(s / 60).toFixed(1)} min` : `${s} s`);
+
+// Ticked sets for today's session only. A new day starts clean.
+function gymLog(dayKeyName) {
+  const iso = localISO(new Date());
+  let log = null;
+  try { log = JSON.parse(store.get('buddy.gym') || 'null'); } catch { /* ignore */ }
+  if (!log || log.date !== iso || log.day !== dayKeyName) log = { date: iso, day: dayKeyName, done: {} };
+  return log;
+}
+const saveGymLog = (log) => store.set('buddy.gym', JSON.stringify(log));
+
+function todayWorkoutPanel(now) {
+  const wo = workoutFor(now);
+  if (!wo) {
+    const nx = nextWorkout(now);
+    return nx ? `<section class="panel month-tile" id="go-gym-next" role="button" tabindex="0">
+        <div class="label">No gym today · next workout</div>
+        <div class="tl-what">🏋️ ${nx.date.toLocaleDateString('en-IN', { weekday: 'long' })} · Day ${esc(nx.day.key)}</div>
+        <div class="hint">${esc(nx.day.title)}</div>
+      </section>` : '';
+  }
+  const log = gymLog(wo.key);
+  const done = sum(Object.values(log.done).map((a) => a.filter(Boolean).length));
+  const all = totalSets(wo);
+  return `<section class="panel month-tile" id="go-gym" role="button" tabindex="0">
+      <div class="panel-head"><h2>🏋️ Today's workout · Day ${esc(wo.key)}</h2><span class="hint">${wo.duration_min ? `~${wo.duration_min} min` : ''}</span></div>
+      <div class="tl-what">${esc(wo.title)}</div>
+      <ol class="wo-list">${wo.exercises.map((e) => `<li>${esc(e.name)} <span class="muted">${esc(e.sets)}×${esc(e.reps)}</span></li>`).join('')}</ol>
+      <div class="meter" role="img" aria-label="${done} of ${all} sets done"><div style="width:${all ? (done / all) * 100 : 0}%"></div></div>
+      <div class="hint" style="margin-top:6px">${done ? `${done} of ${all} sets done` : `${all} sets`} · Open workout ›</div>
+    </section>`;
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('#go-gym-next')) { state.tab = 'gym'; state.gymDay = null; store.set('buddy.tab', 'gym'); render(); window.scrollTo(0, 0); }
+});
+
+function renderGym() {
+  const el = $('#view-gym');
+  if (!WO) { el.innerHTML = '<p class="empty">No workout plan found (workout.js is missing).</p>'; return; }
+  const now = new Date();
+  const todayWo = workoutFor(now);
+  const nx = nextWorkout(now);
+  const day = WO.days.find((d) => d.key === state.gymDay) || todayWo || nx?.day || WO.days[0];
+  state.gymDay = day.key;
+  const isToday = todayWo?.key === day.key;
+  const log = gymLog(day.key);
+
+  const pick = WO.days.map((d) => `<button data-day="${esc(d.key)}" aria-pressed="${d.key === day.key}">
+      <span class="dk">Day ${esc(d.key)}</span><span class="dd">${esc(weekdayOf(d.key).slice(0, 3)) || '—'}${todayWo?.key === d.key ? ' · today' : ''}</span>
+    </button>`).join('');
+
+  const muscles = [...new Set(day.exercises.flatMap((e) => e.primary || []))];
+  const all = totalSets(day);
+  const done = sum(Object.values(log.done).map((a) => a.filter(Boolean).length));
+
+  const cards = day.exercises.map((e, i) => {
+    const ticks = log.done[i] || [];
+    const n = +e.sets || 0;
+    const finished = isToday && n > 0 && ticks.filter(Boolean).length >= n;
+    const sets = Array.from({ length: n }, (_, j) => `<button class="set" data-ex="${i}" data-set="${j}" aria-pressed="${!!ticks[j]}" aria-label="Set ${j + 1}">${j + 1}</button>`).join('');
+    const alt = e.alternative?.name ? `<div class="ex-sec">Easier option</div>
+        <div class="alt">${e.alternative.db_id ? `<img src="${exImg(e.alternative.db_id, 0)}" alt="" loading="lazy">` : ''}<span>${esc(e.alternative.name)}</span></div>` : '';
+    return `<section class="panel ex ${finished ? 'done' : ''}">
+      ${e.db_id ? `<div class="ex-pics">
+        <figure><img src="${exImg(e.db_id, 0)}" alt="${esc(e.name)}: start position" loading="lazy"><figcaption>Start</figcaption></figure>
+        <figure><img src="${exImg(e.db_id, 1)}" alt="${esc(e.name)}: end position" loading="lazy"><figcaption>Finish</figcaption></figure>
+      </div>` : ''}
+      <div class="ex-body">
+        <div class="ex-title"><span class="ex-num">${i + 1}</span><span class="ex-name">${esc(e.name)}</span></div>
+        ${e.why ? `<p class="ex-why">${esc(e.why)}</p>` : ''}
+        <div class="ex-stats">
+          <div class="tile"><div class="t-l">Sets × reps</div><div class="t-v num">${esc(e.sets)} × ${esc(e.reps)}</div></div>
+          <div class="tile"><div class="t-l">Rest</div><div class="t-v num">${e.rest_sec ? restLabel(e.rest_sec) : '—'}</div></div>
+          <div class="tile"><div class="t-l">Effort</div><div class="t-v">${esc(e.effort || '—')}</div></div>
+        </div>
+        <div class="ex-sec">Muscles worked</div>
+        <div class="chips">${(e.primary || []).map((m) => `<span class="chip pri">${esc(cap(m))}</span>`).join('')}${(e.secondary || []).map((m) => `<span class="chip">${esc(cap(m))}</span>`).join('')}</div>
+        ${isToday && n ? `<div class="ex-sec">Tap each set when you finish it</div><div class="sets">${sets}</div>` : ''}
+        <details class="more">
+          <summary>Perfect form</summary>
+          <ol>${(e.cues || []).map((c) => `<li>${esc(c)}</li>`).join('')}</ol>
+          ${(e.mistakes || []).length ? `<div class="ex-sec">Avoid</div><ul>${e.mistakes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
+          ${alt}
+        </details>
+      </div>
+    </section>`;
+  }).join('');
+
+  const P = WO.program || {};
+  const vol = Object.entries(P.weekly_volume || {});
+  const maxVol = Math.max(1, ...vol.map(([, v]) => v));
+  const volBars = vol.length ? `<section class="panel"><div class="panel-head"><h2>Hard sets per week</h2><span class="hint">all 3 days</span></div>
+      <div class="bars">${vol.map(([k, v]) => `<div class="bar-row"><span class="bar-name">${esc(cap(k))}</span>
+        <span class="bar-track"><span class="bar" style="width:calc((100% - 60px) * ${(v / maxVol).toFixed(4)})"></span><span class="bar-val">${esc(v)}</span></span></div>`).join('')}</div></section>` : '';
+
+  el.innerHTML = `
+    <h1>${esc(P.name || 'Gym')}</h1>
+    <p class="sub">${esc(P.goal || '')}</p>
+    <div class="day-pick" role="group" aria-label="Workout day">${pick}</div>
+    <section class="panel">
+      <div class="panel-head"><h2>Day ${esc(day.key)} · ${esc(day.title)}</h2>
+        <span class="badge">${isToday ? 'Today' : nx?.day.key === day.key && nx.inDays ? (nx.inDays === 1 ? 'Tomorrow' : 'Next') : esc(weekdayOf(day.key))}</span></div>
+      ${day.focus ? `<p class="muted" style="margin:0 0 10px">${esc(day.focus)}</p>` : ''}
+      <div class="tiles">
+        <div class="tile"><div class="t-l">Time</div><div class="t-v num">${day.duration_min ? `~${day.duration_min} min` : '—'}</div></div>
+        <div class="tile"><div class="t-l">Exercises</div><div class="t-v num">${day.exercises.length}</div></div>
+        <div class="tile"><div class="t-l">Sets</div><div class="t-v num">${isToday ? `${done}/${all}` : all}</div></div>
+      </div>
+      ${isToday ? `<div class="meter" role="img" aria-label="${done} of ${all} sets done"><div style="width:${all ? (done / all) * 100 : 0}%"></div></div>` : ''}
+      <p class="hint" style="margin:10px 0 0">RIR = reps in reserve. RIR 2 means stop when you could still do 2 more clean reps.</p>
+      <div class="ex-sec">Main muscles today</div>
+      <div class="chips">${muscles.map((m) => `<span class="chip pri">${esc(cap(m))}</span>`).join('')}</div>
+    </section>
+    ${(P.warmup || []).length ? `<section class="panel"><details class="more" style="border:0;margin:0;padding:0" open>
+      <summary>Warm-up first (5–8 min)</summary><ol>${P.warmup.map((w) => `<li>${esc(w)}</li>`).join('')}</ol></details></section>` : ''}
+    ${cards}
+    ${P.progression ? `<section class="panel"><h2>How to progress</h2><p style="margin:0">${esc(P.progression)}</p></section>` : ''}
+    ${P.nutrition_note ? `<section class="panel"><h2>Food and fat loss</h2><p style="margin:0">${esc(P.nutrition_note)}</p></section>` : ''}
+    ${volBars}
+    ${(P.sources || []).length ? `<section class="panel src"><h2>Based on</h2><ul class="wo-list">${P.sources.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul>
+      <p class="hint" style="margin:8px 0 0">Exercise photos: free-exercise-db (public domain).</p></section>` : ''}`;
+
+  el.querySelectorAll('.day-pick button').forEach((b) => b.addEventListener('click', () => { state.gymDay = b.dataset.day; render(); }));
+  el.querySelectorAll('.set').forEach((b) => b.addEventListener('click', () => {
+    const lg = gymLog(day.key);
+    const i = +b.dataset.ex, j = +b.dataset.set;
+    (lg.done[i] ||= [])[j] = !lg.done[i][j];
+    saveGymLog(lg);
+    const y = window.scrollY;
+    render(); window.scrollTo(0, y);
+  }));
+}
+
+// Download every exercise photo once, so the Gym tab works with no signal at the gym
+let gymPrefetched = false;
+function prefetchGymImages() {
+  if (gymPrefetched || !WO || !navigator.serviceWorker?.controller) return;
+  gymPrefetched = true;
+  const urls = new Set(WO.days.flatMap((d) => d.exercises.flatMap((e) => [
+    e.db_id && exImg(e.db_id, 0), e.db_id && exImg(e.db_id, 1), e.alternative?.db_id && exImg(e.alternative.db_id, 0),
+  ])).filter(Boolean));
+  const list = [...urls];
+  const go = () => list.forEach((u, i) => setTimeout(() => fetch(u).catch(() => {}), i * 60));
+  (window.requestIdleCallback || ((f) => setTimeout(f, 2000)))(go);
 }
 
 /* ============================================================ column chart (SVG) */
