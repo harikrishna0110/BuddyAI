@@ -505,6 +505,17 @@ function drawMoneyCharts(m) {
 /* ---------------- Gym ---------------- */
 const WO = window.WORKOUT || null;
 const exImg = (id, n) => `ex/${encodeURIComponent(id)}-${n}.jpg`;
+
+// Gym days come from the Menu sheet: any day whose gym/run row says "gym" (e.g. "gym", "Gym + run").
+// Sessions A, B, C are handed out in order over those days (Mon→Sun), so moving gym days in the
+// sheet moves the workouts with them. The plan's built-in schedule is only used if the sheet has none.
+function gymSchedule() {
+  const keys = (WO?.days || []).map((d) => d.key);
+  const days = DAYS.filter((d) => (DATA?.menu?.routine?.[d] || []).some((it) => !it.rest && /gym|weight|lift/i.test(it.what || '')));
+  if (!days.length || !keys.length) return WO?.schedule || {};
+  return Object.fromEntries(days.map((d, i) => [d, keys[i % keys.length]]));
+}
+
 // "Do this workout today": a one-day swap that ends at midnight
 function todaySwap() {
   try {
@@ -518,7 +529,7 @@ function setTodaySwap(key) {
 }
 function workoutFor(date) {
   const swap = localISO(date) === localISO(new Date()) ? todaySwap() : null;
-  const k = swap || WO?.schedule?.[dayKey(date)];
+  const k = swap || gymSchedule()[dayKey(date)];
   return k ? WO.days.find((d) => d.key === k) : null;
 }
 function openGym(key) {
@@ -532,7 +543,7 @@ function nextWorkout(from = new Date()) {
   }
   return null;
 }
-const weekdayOf = (key) => cap(Object.keys(WO?.schedule || {}).find((d) => WO.schedule[d] === key) || '');
+const weekdayOf = (key) => cap(Object.entries(gymSchedule()).find(([, k]) => k === key)?.[0] || '');
 const totalSets = (day) => sum(day.exercises.map((e) => +e.sets || 0));
 const restLabel = (s) => (s >= 60 ? `${+(s / 60).toFixed(1)} min` : `${s} s`);
 
@@ -592,8 +603,8 @@ function renderGym() {
   const log = gymLog(day.key);
 
   const pick = dayPicker(day.key, todayWo);
-  const swapped = isToday && todaySwap() === day.key && WO.schedule?.[dayKey(now)] !== day.key;
-  const planned = WO.schedule?.[dayKey(now)];
+  const swapped = isToday && todaySwap() === day.key && gymSchedule()[dayKey(now)] !== day.key;
+  const planned = gymSchedule()[dayKey(now)];
   const todayBtn = isToday
     ? (swapped ? `<div class="btn-row"><span class="hint">Moved to today.</span><button class="ghost small" data-gym-undo="1">Undo</button></div>` : '')
     : `<div class="btn-row"><button class="primary small" data-gym-today="${esc(day.key)}">Do Day ${esc(day.key)} today${planned ? ' instead' : ''}</button>
@@ -645,7 +656,7 @@ function renderGym() {
 
   el.innerHTML = `
     <h1>Gym</h1>
-    <p class="sub">${esc((P.name || '').split(':')[0] || 'Workout plan')} · ${esc(Object.keys(WO.schedule || {}).map((d) => cap(d).slice(0, 3)).join(' · '))}</p>
+    <p class="sub">${esc((P.name || '').split(':')[0] || 'Workout plan')} · ${esc(Object.keys(gymSchedule()).map((d) => cap(d).slice(0, 3)).join(' · '))}</p>
     ${pick}
     <section class="panel">
       <div class="panel-head"><h2>Day ${esc(day.key)} · ${esc(day.title)}</h2>
@@ -699,7 +710,7 @@ function bindDayPicker(el) {
 
 // Every exercise of every day on one screen. Tap one to open its full card.
 function renderGymAll(el, todayWo) {
-  const sched = Object.entries(WO.schedule || {});
+  const sched = Object.entries(gymSchedule());
   el.innerHTML = `
     <h1>All exercises</h1>
     <p class="sub">${sched.map(([wd, k]) => `${cap(wd)}: Day ${esc(k)}`).join(' · ')}</p>
