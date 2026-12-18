@@ -105,7 +105,7 @@
 
   .tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-    display: grid; grid-template-columns: repeat(4, 1fr);
+    display: grid; grid-template-columns: repeat(5, 1fr);
     background: var(--surface); border-top: 1px solid var(--border);
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -346,6 +346,90 @@
   .ex-row:first-child { border-top: 0; padding-top: 0; }
   .ex-row img { width: 64px; height: 48px; object-fit: contain; background: #fff; border-radius: 6px; }
   .ex-row-name { display: block; font-weight: 600; }
+
+  /* ---------- food & calories ---------- */
+  .seg-eaten { background: var(--accent); }
+  .seg-planned, .sw-planned {
+    background: repeating-linear-gradient(135deg, var(--muted-bar) 0 3px, var(--accent-soft) 3px 6px);
+  }
+  .cal-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cal-big { font-size: 30px; font-weight: 650; line-height: 1.1; }
+  .cal-meter {
+    position: relative; display: flex; gap: 2px; height: 12px; border-radius: 99px;
+    background: var(--surface-2); margin: 4px 0 20px;
+  }
+  .cal-meter > div:not(.cal-target) { height: 100%; }
+  .cal-meter > div:first-child { border-radius: 99px 0 0 99px; }
+  .cal-target { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); border-radius: 2px; }
+  .cal-target span { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: var(--text-2); white-space: nowrap; }
+  .hero-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .hero-row .hero { margin-bottom: 6px; }
+  .hero-of { color: var(--text-2); font-size: 16px; }
+  .macros { display: grid; gap: 10px; margin-top: 6px; }
+  .macro-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .macro-bar { position: relative; display: flex; gap: 2px; height: 8px; border-radius: 99px; background: var(--surface-2); }
+  .macro-bar > div:first-child { border-radius: 99px 0 0 99px; }
+  .macro-bar i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-2); border-radius: 2px; }
+  .verdict { margin-top: 12px; padding: 9px 11px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; line-height: 1.4; }
+  .verdict.warn { box-shadow: inset 3px 0 0 #f18a59; }
+  .verdict.good { box-shadow: inset 3px 0 0 #0aac23; }
+  .verdict.mid { box-shadow: inset 3px 0 0 var(--muted-bar); }
+
+  .meal-meta { margin-top: 6px; }
+  .meal-kcal { font-size: 12.5px; color: var(--text-2); }
+  .meal-kcal.ok::before { content: '✓ '; }
+  .meal-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .mini-btn {
+    border: 1px solid var(--border); background: var(--surface); border-radius: 99px;
+    padding: 5px 11px; font-size: 13px; cursor: pointer; line-height: 1.2;
+  }
+  .mini-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .meal-block { padding: 10px 0; border-top: 1px solid var(--border); }
+  .meal-block:first-of-type { border-top: 0; padding-top: 0; }
+  .meal-block.skip .meal-head, .meal-block.none .meal-head { color: var(--text-2); }
+  .meal-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; margin-bottom: 4px; }
+  .meal-head .num { font-weight: 500; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+  .tag { font-size: 11px; font-weight: 600; color: var(--text-2); background: var(--surface-2); padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .meal-block.ate .tag, .meal-block.swap .tag { background: var(--accent-soft); color: var(--text); }
+  .food-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; padding: 3px 0; }
+  .food-line > span:last-child { white-space: nowrap; }
+  .x-btn { border: 0; background: none; color: var(--text-2); font-size: 18px; line-height: 1; padding: 0 2px 0 8px; cursor: pointer; }
+  .chip-btn { cursor: pointer; text-transform: none; }
+  .chip-btn b { font-weight: 600; }
+
+  .burn-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 14px; }
+  .burn-row:first-of-type { border-top: 0; }
+  .burn-row.total { font-weight: 650; }
+  .btn-row.tight { margin: 0 0 6px; }
+  .run-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+  .run-form input {
+    width: 84px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface-2); font-size: 16px;
+  }
+
+  /* food picker (bottom sheet) */
+  body.noscroll { overflow: hidden; }
+  .sheet { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-card {
+    width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; gap: 10px;
+    background: var(--surface); border-radius: 18px 18px 0 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  #pk-search { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); font-size: 16px; }
+  .pk-list { overflow-y: auto; flex: 1; min-height: 120px; padding-right: 8px; }
+  .pk-group { font-size: 12px; color: var(--text-2); font-weight: 600; margin: 10px 0 4px; }
+  .pk-row {
+    display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left;
+    border: 0; border-top: 1px solid var(--border); background: none; padding: 9px 0; cursor: pointer; font-size: 14px;
+  }
+  .pk-row .muted { font-size: 12.5px; white-space: nowrap; }
+  .pk-chosen { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; display: grid; gap: 6px; }
+  .pk-ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+  .stepper { display: inline-flex; align-items: center; gap: 6px; }
+  .stepper button {
+    width: 30px; height: 30px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface);
+    font-size: 17px; line-height: 1; cursor: pointer;
+  }
 </style>
 </head>
 <body>
@@ -375,6 +459,7 @@
     <main>
       <section id="view-today"></section>
       <section id="view-week" hidden></section>
+      <section id="view-food" hidden></section>
       <section id="view-money" hidden></section>
       <section id="view-gym" hidden></section>
       <div class="foot"><button class="linkish" id="logout">Forget passcode on this device</button></div>
@@ -388,6 +473,10 @@
       <button data-tab="week">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
         Week
+      </button>
+      <button data-tab="food">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2.5 3 5 5.5 5 9.5A5 5 0 0 1 7 12.5c0-1.6.6-3 1.5-4.2.4 1.4 1.3 2.4 2.5 2.7C11 8.5 11 5.5 12 3z"/></svg>
+        Food
       </button>
       <button data-tab="money">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
@@ -403,6 +492,7 @@
   <div class="tip" id="tip" hidden></div>
 
   <script src="workout.js"></script>
+  <script src="nutrition.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

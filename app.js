@@ -169,7 +169,7 @@ function render() {
     const cur = localISO(new Date()).slice(0, 7);
     state.month = (DATA.months.find((m) => m.month <= cur) || DATA.months[0])?.month;
   }
-  const views = { today: renderToday, week: renderWeek, money: renderMoney, gym: renderGym };
+  const views = { today: renderToday, week: renderWeek, food: renderFood, money: renderMoney, gym: renderGym };
   if (!views[state.tab]) state.tab = 'today';
   for (const t of Object.keys(views)) {
     $('#view-' + t).hidden = t !== state.tab;
@@ -185,6 +185,8 @@ function routineFor(date) { return DATA.menu?.routine?.[dayKey(date)] || []; }
 function iconFor(section) { return MEAL_ICON[section] || '🍽️'; }
 
 const SKIP_WORDS = ['nothing', 'skip', 'none', 'fast', 'no'];
+// "panner tika" + "(no oil cooked)" -> "panner tika (no oil cooked)"
+const joinMeal = (items) => items.join(', ').replace(/, \(/g, ' (');
 const isSkip = (items) => items.length === 1 && SKIP_WORDS.includes(items[0].trim().toLowerCase());
 
 // Parts of the day, in order. null = no time given.
@@ -199,6 +201,7 @@ function currentPeriod(d = new Date()) {
 function activityIcon(it) {
   if (it.rest) return '😴';
   const s = `${it.label} ${it.what}`.toLowerCase();
+  if (/creatine|cearuin|supplement|vitamin|tablet|medicine|omega/.test(s)) return '💊';
   if (/study|read|learn|class|revis/.test(s)) return '📚';
   const w = it.what.toLowerCase();
   if (/gym|weight|lift/.test(w)) return '🏋️';
@@ -222,8 +225,10 @@ function dayRows(date) {
   const menu = menuFor(date);
   const meals = mealsOf().map((s) => {
     const items = menu[s] || [];
-    const v = !items.length ? '—' : isSkip(items) ? '<span class="muted">Skip</span>' : esc(cap(items.join(', ')));
-    return `<div class="row"><span class="k">${esc(cap(s))}</span><span class="v">${v}</span></div>`;
+    const v = !items.length ? '—' : isSkip(items) ? '<span class="muted">Skip</span>' : esc(cap(joinMeal(items)));
+    const est = DATA.nutrition?.plan?.[dayKey(date)]?.[s];
+    const kcal = est && !est.skip && est.kcal ? ` <span class="muted num">· ${kc(est.kcal)}</span>` : '';
+    return `<div class="row"><span class="k">${esc(cap(s))}</span><span class="v">${v}${kcal}</span></div>`;
   }).join('');
   const groups = groupByWhen(routineFor(date));
   const routine = groups.map((g) => `<div class="row"><span class="k">${g.name}</span><span class="v">${g.items.map((it) =>
@@ -256,11 +261,11 @@ function renderToday() {
     const idea = !items.length ? ideaFor(iso, s) : null;
     let body;
     if (isSkip(items)) body = '<div class="val none">Skipping</div>';
-    else if (items.length) body = `<div class="val">${esc(cap(items.join(', ')))}</div>`;
+    else if (items.length) body = `<div class="val">${esc(cap(joinMeal(items)))}</div>`;
     else body = `<div class="val none">Not planned</div>${idea ? `<div class="idea">Idea: <b>${esc(cap(idea))}</b></div>` : ''}`;
     return `<div class="card">
       <div class="ico" aria-hidden="true">${iconFor(s)}</div>
-      <div><div class="lbl">${esc(s)}</div>${body}</div>
+      <div><div class="lbl">${esc(s)}</div>${body}${mealCardMeta(now, s)}</div>
     </div>`;
   }).join('');
 
@@ -307,6 +312,7 @@ function renderToday() {
     <h1>${now.toLocaleDateString('en-IN', { weekday: 'long' })}</h1>
     <p class="sub">${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     <div class="cards">${cards}</div>
+    ${calorieCard(now)}
     ${routinePanel}
     ${todayWorkoutPanel(now)}
     ${todaySpend}
@@ -318,6 +324,13 @@ function renderToday() {
     const open = () => { state.tab = 'gym'; state.gymDay = workoutFor(now).key; store.set('buddy.tab', 'gym'); render(); window.scrollTo(0, 0); };
     goGym.addEventListener('click', open);
     goGym.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  }
+
+  const goFood = $('#go-food');
+  if (goFood) {
+    const open = () => { state.tab = 'food'; store.set('buddy.tab', 'food'); render(); window.scrollTo(0, 0); };
+    goFood.addEventListener('click', open);
+    goFood.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   }
 
   const go = $('#go-money');

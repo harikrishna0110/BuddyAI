@@ -1,6 +1,6 @@
 // Buddy service worker: app works offline with the last downloaded data.
-const CACHE = 'buddy-v6';
-const SHELL = ['./', 'index.html', 'app.js', 'workout.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'buddy-v7';
+const SHELL = ['./', 'index.html', 'app.js', 'workout.js', 'nutrition.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' skips the browser's HTTP cache (GitHub Pages lets it keep files for
