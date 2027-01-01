@@ -3,7 +3,7 @@
 /* ============================================================ helpers */
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const MEALS = ['breakfast', 'lunch', 'dinner'];
-const MEAL_ICON = { breakfast: '🍳', lunch: '🍛', dinner: '🌙' };
+const MEAL_ICON = { breakfast: '🍳', lunch: '🍛', snack: '🍎', dinner: '🌙' };
 
 const $ = (s, el = document) => el.querySelector(s);
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -313,6 +313,7 @@ function renderToday() {
     <p class="sub">${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     <div class="cards">${cards}</div>
     ${calorieCard(now)}
+    ${streakCard(now)}
     ${routinePanel}
     ${todayWorkoutPanel(now)}
     ${todaySpend}

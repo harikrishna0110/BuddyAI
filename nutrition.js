@@ -373,6 +373,8 @@ function renderFood() {
 
     ${proteinPanel}
 
+    ${stkFoodPanels()}
+
     <section class="panel">
       <div class="panel-head"><h2>🔥 Burned today</h2><span class="hint">≈ ${kc(B.total)} kcal</span></div>
       <div class="burn-row"><span>Resting (BMR)</span><span class="num">${kc(T.bmr)} kcal</span></div>

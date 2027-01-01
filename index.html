@@ -407,6 +407,36 @@
     background: var(--surface-2); font-size: 16px;
   }
 
+  /* junk-free streak + cravings */
+  .stk-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 2px 0 6px; }
+  .stk-bar > div { height: 100%; background: var(--accent); border-radius: 99px; }
+  .stk-bank { background: var(--accent-soft); color: var(--text); }
+  .stk-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 12px 0 4px; }
+  .stk-dot {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 11px;
+  }
+  .stk-sym { font-size: 15px; font-weight: 650; line-height: 1.2; }
+  .stk-dot.clean { background: var(--accent-soft); border-color: transparent; color: var(--text); }
+  .stk-dot.clean .stk-sym { color: #0aac23; }
+  .stk-dot.junk .stk-sym { color: #f18a59; }
+  .stk-dot.cheat { background: var(--surface-2); color: var(--text); }
+  .stk-quote { margin: 10px 0 0; font-size: 13.5px; color: var(--text-2); font-style: italic; }
+  .stk-tip { margin-top: 8px; padding: 9px 11px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; line-height: 1.4; box-shadow: inset 3px 0 0 #0aac23; }
+  .stk-crave { width: 100%; margin-top: 12px; }
+  .cr-body { overflow-y: auto; flex: 1; padding-right: 4px; }
+  .cr-stake { margin: 0 0 8px; line-height: 1.45; }
+  .cr-steps { margin: 0 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+  .cr-tips { display: grid; gap: 6px; }
+  .cr-tip { padding: 8px 11px; border-radius: 10px; background: var(--surface-2); }
+  .cr-tip.now { box-shadow: inset 3px 0 0 #0aac23; }
+  .cr-when { font-size: 12.5px; color: var(--text-2); }
+  .cr-do { font-weight: 600; font-size: 14px; }
+  .cr-groups { display: grid; gap: 8px; margin-top: 12px; }
+  .cr-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .cr-gname { font-size: 12px; font-weight: 650; color: var(--text-2); min-width: 54px; }
+  .cr-actions { display: grid; gap: 8px; }
+
   /* food picker (bottom sheet) */
   body.noscroll { overflow: hidden; }
   .sheet { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; }
@@ -493,6 +523,7 @@
 
   <script src="workout.js"></script>
   <script src="nutrition.js"></script>
+  <script src="streak.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
